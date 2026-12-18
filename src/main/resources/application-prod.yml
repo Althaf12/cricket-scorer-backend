@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: CricketScorer
+  config:
+    activate:
+      on-profile: prod
+  # Production secrets come from Hashicorp Vault
+  cloud:
+    vault:
+      enabled: true
+      token: ${VAULT_TOKEN}
+      kv:
+        enabled: true
+
+  # Production DB settings via environment variables (no secrets committed)
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+# Production cookie settings for cross-subdomain SSO
+app:
+  cookie:
+    domain: .eternivity.com
+    secure: true
+  cors:
+    allowed-origins: https://cricket.eternivity.com
+    allow-credentials: true
+  deployment:
+    public-base-url: https://cricket.eternivity.com
+
+# JWT secret from Vault / environment - must match eternivity-auth
+jwt:
+  secret: ${JWT_SECRET}
+  issuer: https://auth.eternivity.com
