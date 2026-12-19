@@ -2,10 +2,12 @@ package com.eternivity.cricketscorer;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-@SpringBootApplication
+// Users come from the shared sign-in cookie, so Spring must not make up a default one.
+@SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 @EnableJpaRepositories(basePackages = "com.eternivity.cricketscorer.repository")
 @EnableScheduling
 public class CricketScorerBackendApplication {

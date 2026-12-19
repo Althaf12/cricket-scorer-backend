@@ -58,6 +58,17 @@ public class Tournament {
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted = false;
 
+    @Column(name = "points_win", nullable = false)
+    private int pointsWin = 2;
+    @Column(name = "points_tie", nullable = false)
+    private int pointsTie = 1;
+    @Column(name = "points_no_result", nullable = false)
+    private int pointsNoResult = 1;
+    @Column(name = "points_loss", nullable = false)
+    private int pointsLoss = 0;
+    @Column(name = "client_ref", length = 64)
+    private String clientRef;
+
     @Column(name = "created_at", nullable = false)
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime createdAt;

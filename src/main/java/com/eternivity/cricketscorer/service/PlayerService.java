@@ -5,95 +5,77 @@ import com.eternivity.cricketscorer.exception.BadRequestException;
 import com.eternivity.cricketscorer.exception.ResourceNotFoundException;
 import com.eternivity.cricketscorer.model.Player;
 import com.eternivity.cricketscorer.repository.PlayerRepository;
+import com.eternivity.cricketscorer.util.Constants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
 @Service
+@Transactional
 public class PlayerService {
 
-    private final PlayerRepository playerRepository;
+    private final PlayerRepository players;
 
-    public PlayerService(PlayerRepository playerRepository) {
-        this.playerRepository = playerRepository;
+    public PlayerService(PlayerRepository players) {
+        this.players = players;
     }
 
+    @Transactional(readOnly = true)
     public List<PlayerDto.Response> list(String ownerId) {
-        return playerRepository.findByOwnerIdAndDeletedFalseOrderByFullName(ownerId).stream().map(this::toResponse).toList();
+        return players.findByOwnerIdAndDeletedFalseOrderByFullName(ownerId).stream().map(PlayerService::response).toList();
     }
 
+    @Transactional(readOnly = true)
     public PlayerDto.Response get(String ownerId, UUID id) {
-        return toResponse(playerRepository.findByOwnerIdAndIdAndDeletedFalse(ownerId, id)
-                .orElseThrow(() -> new ResourceNotFoundException("Player", "id", id)));
+        return response(owned(ownerId, id));
     }
 
-    @Transactional
-    public PlayerDto.Response create(String ownerId, PlayerDto.Request request) {
-        validate(request);
-        if (playerRepository.existsByOwnerIdAndFullNameIgnoreCaseAndDeletedFalse(ownerId, request.getFullName().trim())) {
-            throw new BadRequestException("A player with this name already exists");
-        }
+    public PlayerDto.Response create(String ownerId, PlayerDto.Request request, String clientRef) {
         Player player = new Player();
         player.setOwnerId(ownerId);
-        apply(player, request);
-        return toResponse(playerRepository.save(player));
+        player.setClientRef(clientRef);
+        apply(ownerId, player, request);
+        return response(players.saveAndFlush(player));
     }
 
-    @Transactional
     public PlayerDto.Response update(String ownerId, UUID id, PlayerDto.Request request) {
-        validate(request);
-        Player player = playerRepository.findByOwnerIdAndIdAndDeletedFalse(ownerId, id)
-                .orElseThrow(() -> new ResourceNotFoundException("Player", "id", id));
-        apply(player, request);
-        player.setUpdatedAt(LocalDateTime.now());
-        return toResponse(playerRepository.save(player));
+        Player player = owned(ownerId, id);
+        apply(ownerId, player, request);
+        return response(players.saveAndFlush(player));
     }
 
-    @Transactional
     public void delete(String ownerId, UUID id) {
-        Player player = playerRepository.findByOwnerIdAndIdAndDeletedFalse(ownerId, id)
+        owned(ownerId, id).setDeleted(true);
+    }
+
+    Player owned(String ownerId, UUID id) {
+        return players.findByOwnerIdAndIdAndDeletedFalse(ownerId, id)
                 .orElseThrow(() -> new ResourceNotFoundException("Player", "id", id));
-        player.setDeleted(true);
-        player.setUpdatedAt(LocalDateTime.now());
-        playerRepository.save(player);
     }
 
-    private void validate(PlayerDto.Request request) {
-        if (request == null || request.getFullName() == null || request.getFullName().isBlank()) {
-            throw new BadRequestException("fullName is required");
-        }
+    private void apply(String ownerId, Player player, PlayerDto.Request r) {
+        Constants.check(r.battingStyle(), Constants.VALID_BATTING_STYLES, "battingStyle");
+        Constants.check(r.bowlingStyle(), Constants.VALID_BOWLING_STYLES, "bowlingStyle");
+        Constants.check(r.primaryRole(), Constants.VALID_PRIMARY_ROLES, "primaryRole");
+        String name = r.fullName().trim();
+        players.findByOwnerIdAndFullNameIgnoreCaseAndDeletedFalse(ownerId, name).filter(p -> !p.getId().equals(player.getId()))
+                .ifPresent(p -> { throw new BadRequestException("A player with this name already exists"); });
+        player.setFullName(name);
+        player.setDisplayName(r.displayName());
+        player.setProfileImageUrl(r.profileImageUrl());
+        player.setBattingStyle(r.battingStyle());
+        player.setBowlingStyle(r.bowlingStyle());
+        player.setPrimaryRole(r.primaryRole());
+        player.setJerseyNumber(r.jerseyNumber());
+        player.setDateOfBirth(r.dateOfBirth());
+        player.setNotes(r.notes());
     }
 
-    private void apply(Player player, PlayerDto.Request request) {
-        player.setFullName(request.getFullName().trim());
-        player.setDisplayName(request.getDisplayName());
-        player.setProfileImageUrl(request.getProfileImageUrl());
-        player.setBattingStyle(request.getBattingStyle());
-        player.setBowlingStyle(request.getBowlingStyle());
-        player.setPrimaryRole(request.getPrimaryRole());
-        player.setJerseyNumber(request.getJerseyNumber());
-        player.setDateOfBirth(request.getDateOfBirth());
-        player.setNotes(request.getNotes());
-    }
-
-    public PlayerDto.Response toResponse(Player player) {
-        PlayerDto.Response response = new PlayerDto.Response();
-        response.setId(player.getId());
-        response.setOwnerId(player.getOwnerId());
-        response.setFullName(player.getFullName());
-        response.setDisplayName(player.getDisplayName());
-        response.setProfileImageUrl(player.getProfileImageUrl());
-        response.setBattingStyle(player.getBattingStyle());
-        response.setBowlingStyle(player.getBowlingStyle());
-        response.setPrimaryRole(player.getPrimaryRole());
-        response.setJerseyNumber(player.getJerseyNumber());
-        response.setDateOfBirth(player.getDateOfBirth());
-        response.setNotes(player.getNotes());
-        response.setCreatedAt(player.getCreatedAt());
-        response.setUpdatedAt(player.getUpdatedAt());
-        return response;
+    private static PlayerDto.Response response(Player p) {
+        return new PlayerDto.Response(p.getId(), p.getFullName(), p.getDisplayName(), p.getProfileImageUrl(),
+                p.getBattingStyle(), p.getBowlingStyle(), p.getPrimaryRole(), p.getJerseyNumber(), p.getDateOfBirth(),
+                p.getNotes(), p.getCreatedAt());
     }
 }

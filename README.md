@@ -1,46 +1,39 @@
 # Cricket Scorer Backend
 
-## Development
+Java 20, Spring Boot 3.2, MariaDB, Flyway. Port 8083.
 
-- Java 20
-- Maven
-- Port: `8083`
-- MySQL database: dedicated `cricket_scorer`
+## Run it
 
-```powershell
-mvn test
-mvn package
-java -jar target/cricket-scorer-backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=local
+```
+mvn verify                                            # all tests, on a throwaway MariaDB
+mvn spring-boot:run -Dspring-boot.run.profiles=local  # against the local-profile database
+mvn spring-boot:test-run                              # on a throwaway database, for the frontend's e2e tests
 ```
 
-## Environment
+The local profile reads credentials from `application-local-secrets.yml` in this folder. It is ignored by git:
 
-The production profile requires `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET`. Do not commit secrets.
-The local profile also requires `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET`; no repository defaults are provided for those values.
-
-Local profile:
-
-- `spring.datasource.*`
-- `jwt.secret` must match Eternivity Auth.
-- `app.cors.allowed-origins` should include the Cricket frontend origin.
+```yaml
+spring.datasource:
+  username: ...
+  password: ...
+jwt.secret: ...   # must equal eternivity-auth's
+```
 
 ## Database
 
-Flyway migrations are under `src/main/resources/db/migration`. `ddl-auto=none`.
+Flyway runs at start-up. V1 describes tables that were created by hand, so on an existing database it is recorded as the baseline and not run. Never change a migration that has been applied.
 
-## API documentation
+## How scoring works
 
-When the application is running, Springdoc UI is normally available at `/swagger-ui/index.html`.
+Every scoring call carries `X-Scorer-Session` and the version it expects. The server locks the match, checks owner, scorer lease and version, replays the innings through `scoring/`, saves, and returns the whole match. `409` means the caller is out of date or another device is scoring; `422` means the rules forbid it.
 
-## Health
+The same rules exist in the frontend's `src/engine`. `src/test/resources/scoring-fixtures/fixtures.json` is run by both.
 
-`GET /api/health` is public.
+## Production
 
-## Production deployment checklist
+Needs `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` and `VAULT_TOKEN`.
 
-- Create/use only a dedicated `cricket_scorer` MySQL database.
-- Configure Flyway and run migrations before starting application traffic.
-- Configure CORS only for the deployed Cricket frontend origin.
-- Ensure SSE/proxy buffering is disabled or tuned for `/api/public/**/stream`.
-- Terminate HTTPS at the approved reverse proxy and keep auth cookies `Secure`/appropriate `SameSite`.
-- Do not enable production deployment or modify Cloudflare/Nginx/database infrastructure without approval.
+- Run **one** instance: scorer leases, rate limits and live viewers are kept in memory.
+- Set `app.cors.allowed-origins` to the frontend's address. It also decides who may send changes.
+- Turn off proxy buffering for `/api/public/matches/*/stream`, and allow it to stay open.
+- `GET /api/health` is public.

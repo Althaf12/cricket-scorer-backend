@@ -14,4 +14,6 @@ public interface PlayerRepository extends JpaRepository<Player, UUID> {
     Optional<Player> findByOwnerIdAndIdAndDeletedFalse(String ownerId, UUID id);
     Optional<Player> findByOwnerIdAndFullNameIgnoreCaseAndDeletedFalse(String ownerId, String fullName);
     boolean existsByOwnerIdAndFullNameIgnoreCaseAndDeletedFalse(String ownerId, String fullName);
+    List<Player> findByOwnerIdAndIdInAndDeletedFalse(String ownerId, java.util.Collection<UUID> ids);
+    Optional<Player> findByOwnerIdAndClientRef(String ownerId, String clientRef);
 }

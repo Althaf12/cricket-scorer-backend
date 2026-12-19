@@ -5,71 +5,106 @@ import com.eternivity.cricketscorer.model.Match;
 import com.eternivity.cricketscorer.model.MatchAccess;
 import com.eternivity.cricketscorer.repository.MatchAccessRepository;
 import com.eternivity.cricketscorer.repository.MatchRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
 
+/**
+ * Public live links. The token is derived from a server secret, so the owner can be shown the same
+ * link again although the database only holds its hash. Raising linkVersion retires the old link.
+ */
 @Service
+@Transactional
 public class MatchAccessService {
 
-    private final MatchRepository matchRepository;
-    private final MatchAccessRepository matchAccessRepository;
+    private static final String ACTIVE = "ACTIVE";
+    private static final String REVOKED = "REVOKED";
 
-    public MatchAccessService(MatchRepository matchRepository, MatchAccessRepository matchAccessRepository) {
-        this.matchRepository = matchRepository;
-        this.matchAccessRepository = matchAccessRepository;
+    private final MatchRepository matches;
+    private final MatchAccessRepository access;
+    private final String secret;
+
+    public MatchAccessService(MatchRepository matches, MatchAccessRepository access, @Value("${jwt.secret}") String secret) {
+        this.matches = matches;
+        this.access = access;
+        this.secret = secret;
     }
 
-    @Transactional
-    public String createPublicLink(String ownerId, UUID matchId) {
-        Match match = matchRepository.findByOwnerIdAndIdAndDeletedFalse(ownerId, matchId)
+    /** The current token, or null when the match is not shared. */
+    @Transactional(readOnly = true)
+    public String current(String ownerId, UUID matchId) {
+        owned(ownerId, matchId);
+        return access.findByMatch_Id(matchId).filter(a -> ACTIVE.equals(a.getAccessStatus())).map(this::token).orElse(null);
+    }
+
+    /** Shares the match. Returns the existing link if there is one, unless a fresh one is asked for. */
+    public String share(String ownerId, UUID matchId, boolean fresh) {
+        Match match = owned(ownerId, matchId);
+        MatchAccess entry = access.findByMatch_Id(matchId).orElse(null);
+        if (entry == null) {
+            entry = new MatchAccess();
+            entry.setMatch(match);
+            entry.setScorerOwnerId(ownerId);
+            entry = access.saveAndFlush(entry);
+        } else if (fresh || !ACTIVE.equals(entry.getAccessStatus())) {
+            entry.setLinkVersion(entry.getLinkVersion() + 1);
+        }
+        String token = token(entry);
+        entry.setAccessStatus(ACTIVE);
+        entry.setRevokedAt(null);
+        entry.setPublicViewingTokenHash(hash(token));
+        return token;
+    }
+
+    public void revoke(String ownerId, UUID matchId) {
+        owned(ownerId, matchId);
+        access.findByMatch_Id(matchId).ifPresent(entry -> {
+            entry.setAccessStatus(REVOKED);
+            entry.setRevokedAt(java.time.LocalDateTime.now());
+            entry.setPublicViewingTokenHash(null);
+        });
+    }
+
+    /** Finds the match for a public link. Wrong, old and revoked links all look the same: not found. */
+    @Transactional(readOnly = true)
+    public Match resolve(String token) {
+        return access.findByPublicViewingTokenHash(hash(token))
+                .filter(a -> ACTIVE.equals(a.getAccessStatus()))
+                .flatMap(a -> matches.findByIdAndDeletedFalse(a.getMatch().getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("This live link is not active"));
+    }
+
+    private Match owned(String ownerId, UUID matchId) {
+        return matches.findByOwnerIdAndIdAndDeletedFalse(ownerId, matchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Match", "id", matchId));
-        String rawToken = randomToken();
-        MatchAccess access = matchAccessRepository.findByMatch_Id(matchId).orElseGet(MatchAccess::new);
-        access.setMatch(match);
-        access.setPublicViewingTokenHash(hash(rawToken));
-        access.setAccessStatus("ACTIVE");
-        matchAccessRepository.save(access);
-        return rawToken;
     }
 
-    @Transactional
-    public void setScorerCredential(Match match, String rawCredential) {
-        MatchAccess access = matchAccessRepository.findByMatch_Id(match.getId()).orElseGet(MatchAccess::new);
-        access.setMatch(match);
-        access.setScorerCredentialHash(hash(rawCredential));
-        access.setAccessStatus("ACTIVE");
-        matchAccessRepository.save(access);
-    }
-
-    @Transactional
-    public void revokeScorerAccess(UUID matchId) {
-        MatchAccess access = matchAccessRepository.findByMatch_Id(matchId)
-                .orElseThrow(() -> new ResourceNotFoundException("Match access", "matchId", matchId));
-        access.setScorerCredentialHash(null);
-        access.setRevokedAt(java.time.LocalDateTime.now());
-        access.setAccessStatus("REVOKED");
-        matchAccessRepository.save(access);
-    }
-
-    public String hash(String token) {
+    private String token(MatchAccess entry) {
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(token.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception ex) {
-            throw new IllegalStateException("SHA-256 unavailable", ex);
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(("cricket-live-link:" + secret).getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] full = mac.doFinal((entry.getId() + ":" + entry.getLinkVersion()).getBytes(StandardCharsets.UTF_8));
+            // 18 bytes is plenty to be unguessable and keeps the link and QR code short.
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(java.util.Arrays.copyOf(full, 18));
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException(ex);
         }
     }
 
-    private String randomToken() {
-        byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    private static String hash(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 }

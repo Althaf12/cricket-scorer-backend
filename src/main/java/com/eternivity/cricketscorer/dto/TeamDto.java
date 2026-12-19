@@ -1,30 +1,27 @@
 package com.eternivity.cricketscorer.dto;
 
-import lombok.Data;
-import java.time.LocalDate;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.*;
+
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
-public class TeamDto {
-    @Data
-    public static class Request {
-        private String name;
-        private String shortName;
-        private String description;
-        private String logoUrl;
-        private String homeGround;
-    }
+public final class TeamDto {
 
-    @Data
-    public static class Response {
-        private UUID id;
-        private String ownerId;
-        private String name;
-        private String shortName;
-        private String description;
-        private String logoUrl;
-        private String homeGround;
-        private LocalDateTime createdAt;
-        private LocalDateTime updatedAt;
-    }
+    private TeamDto() {}
+
+    public record Request(
+            @NotBlank @Size(max = 100) String name,
+            @Size(max = 20) String shortName,
+            @Size(max = 500) String description,
+            @Size(max = 500) @Pattern(regexp = "https?://.+") String logoUrl,
+            @Size(max = 200) String homeGround) {}
+
+    public record Response(UUID id, String name, String shortName, String description, String logoUrl, String homeGround,
+                           List<Member> players,
+                           @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss") LocalDateTime createdAt) {}
+
+    /** One roster entry, used for both reading and writing. */
+    public record Member(@NotNull UUID playerId, boolean captain, boolean viceCaptain, boolean keeper) {}
 }

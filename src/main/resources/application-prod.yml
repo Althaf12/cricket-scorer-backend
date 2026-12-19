@@ -18,16 +18,9 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
-# Production cookie settings for cross-subdomain SSO
 app:
-  cookie:
-    domain: .eternivity.com
-    secure: true
   cors:
     allowed-origins: https://cricket.eternivity.com
-    allow-credentials: true
-  deployment:
-    public-base-url: https://cricket.eternivity.com
 
 # JWT secret from Vault / environment - must match eternivity-auth
 jwt:

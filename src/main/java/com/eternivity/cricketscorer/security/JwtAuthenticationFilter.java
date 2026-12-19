@@ -59,7 +59,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String userId = tokenProvider.getUserIdStringFromToken(jwt);
                 String username = tokenProvider.getUsernameFromToken(jwt);
 
-                log.info("Authenticated user: {} (userId: {}) for {} {}", username, userId, method, requestURI);
+                log.debug("Authenticated user: {} (userId: {}) for {} {}", username, userId, method, requestURI);
 
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(userId, null,

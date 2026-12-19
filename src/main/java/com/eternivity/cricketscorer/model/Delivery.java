@@ -48,7 +48,8 @@ public class Delivery {
     @Column(name = "striker_id", nullable = false)
     private UUID strikerId;
 
-    @Column(name = "non_striker_id", nullable = false)
+    /** Null when the last batter was on their own. */
+    @Column(name = "non_striker_id")
     private UUID nonStrikerId;
 
     @Column(name = "bowler_id", nullable = false)
@@ -87,6 +88,15 @@ public class Delivery {
     @Column(name = "timestamp", nullable = false)
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime timestamp;
+
+    @Column(name = "is_boundary", nullable = false)
+    private boolean boundary = false;
+    @Column(name = "is_free_hit", nullable = false)
+    private boolean freeHit = false;
+    @Column(name = "counts_as_ball", nullable = false)
+    private boolean countsAsBall = true;
+    @Column(name = "secondary_extra_type", length = 20)
+    private String secondaryExtraType;
 
     @Column(name = "created_at", nullable = false)
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")

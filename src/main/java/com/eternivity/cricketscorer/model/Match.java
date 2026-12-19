@@ -62,6 +62,9 @@ public class Match {
     @Column(name = "super_over_enabled", nullable = false)
     private boolean superOverEnabled = false;
 
+    @Column(name = "last_man_stands", nullable = false)
+    private boolean lastManStands = false;
+
     @Column(name = "ball_type", length = 20)
     private String ballType;
 
@@ -95,6 +98,25 @@ public class Match {
 
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted = false;
+
+    @Column(name = "title", length = 150)
+    private String title;
+    @Column(name = "stage", length = 30)
+    private String stage;
+    @Column(name = "match_number")
+    private Integer matchNumber;
+    @Column(name = "winner_team_id")
+    private UUID winnerTeamId;
+    @Column(name = "result_type", length = 20)
+    private String resultType;
+    @Column(name = "free_hit_enabled", nullable = false)
+    private boolean freeHitEnabled = true;
+    @Column(name = "wide_runs", nullable = false)
+    private int wideRuns = 1;
+    @Column(name = "no_ball_runs", nullable = false)
+    private int noBallRuns = 1;
+    @Column(name = "client_ref", length = 64)
+    private String clientRef;
 
     @Column(name = "created_at", nullable = false)
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")

@@ -1,4 +1,4 @@
-﻿CREATE TABLE cricket_team (
+CREATE TABLE cricket_team (
   team_id CHAR(36) NOT NULL,
   owner_id VARCHAR(36) NOT NULL,
   name VARCHAR(100) NOT NULL,

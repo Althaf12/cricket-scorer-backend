@@ -14,4 +14,5 @@ public interface TeamRepository extends JpaRepository<Team, UUID> {
     Optional<Team> findByOwnerIdAndIdAndDeletedFalse(String ownerId, UUID id);
     Optional<Team> findByOwnerIdAndNameIgnoreCaseAndDeletedFalse(String ownerId, String name);
     boolean existsByOwnerIdAndNameIgnoreCaseAndDeletedFalse(String ownerId, String name);
+    Optional<Team> findByOwnerIdAndClientRef(String ownerId, String clientRef);
 }

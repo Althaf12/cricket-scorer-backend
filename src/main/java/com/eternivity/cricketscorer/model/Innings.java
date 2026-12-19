@@ -21,7 +21,7 @@ import java.util.UUID;
 public class Innings {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    /** Chosen by the client, so deliveries scored offline can refer to it. */
     @Column(name = "innings_id")
     private UUID id;
 
@@ -52,6 +52,17 @@ public class Innings {
 
     @Column(name = "target")
     private Integer target;
+
+    @Column(name = "is_super_over", nullable = false)
+    private boolean superOver = false;
+    @Column(name = "last_man_stands", nullable = false)
+    private boolean lastManStands = false;
+    @Column(name = "current_striker_id")
+    private UUID currentStrikerId;
+    @Column(name = "current_non_striker_id")
+    private UUID currentNonStrikerId;
+    @Column(name = "current_bowler_id")
+    private UUID currentBowlerId;
 
     @Column(name = "created_at", nullable = false)
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")

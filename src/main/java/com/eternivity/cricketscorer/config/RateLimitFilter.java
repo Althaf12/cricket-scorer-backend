@@ -4,47 +4,44 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
+/** Caps state-changing requests per client address per minute. Counters are cleared every minute. */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    private final Map<String, Window> windows = new ConcurrentHashMap<>();
+    private final int writesPerMinute;
+    private final Map<String, AtomicInteger> counts = new ConcurrentHashMap<>();
 
-    @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-            throws ServletException, IOException {
-        if (!request.getMethod().equals("GET")) {
-            String key = request.getRemoteAddr() + ":" + request.getRequestURI();
-            Window window = windows.computeIfAbsent(key, ignored -> new Window(Instant.now().getEpochSecond(), 0));
-            long now = Instant.now().getEpochSecond();
-            if (now - window.startedAt >= 60) {
-                window.startedAt = now;
-                window.count = 0;
-            }
-            window.count++;
-            if (window.count > 120) {
-                response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-                return;
-            }
-        }
-        filterChain.doFilter(request, response);
+    public RateLimitFilter(@Value("${app.rate-limit.writes-per-minute:300}") int writesPerMinute) {
+        this.writesPerMinute = writesPerMinute;
     }
 
-    private static class Window {
-        private long startedAt;
-        private int count;
-
-        private Window(long startedAt, int count) {
-            this.startedAt = startedAt;
-            this.count = count;
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String method = request.getMethod();
+        boolean write = !"GET".equals(method) && !"HEAD".equals(method) && !"OPTIONS".equals(method);
+        if (write && counts.computeIfAbsent(request.getRemoteAddr(), ignored -> new AtomicInteger())
+                .incrementAndGet() > writesPerMinute) {
+            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+            response.setHeader("Retry-After", "60");
+            return;
         }
+        chain.doFilter(request, response);
+    }
+
+    @Scheduled(fixedRate = 60_000)
+    void reset() {
+        counts.clear();
     }
 }

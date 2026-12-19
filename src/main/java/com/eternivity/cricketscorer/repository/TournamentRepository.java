@@ -14,4 +14,5 @@ public interface TournamentRepository extends JpaRepository<Tournament, UUID> {
     Optional<Tournament> findByOwnerIdAndIdAndDeletedFalse(String ownerId, UUID id);
     Optional<Tournament> findByOwnerIdAndNameIgnoreCaseAndDeletedFalse(String ownerId, String name);
     boolean existsByOwnerIdAndNameIgnoreCaseAndDeletedFalse(String ownerId, String name);
+    Optional<Tournament> findByOwnerIdAndClientRef(String ownerId, String clientRef);
 }

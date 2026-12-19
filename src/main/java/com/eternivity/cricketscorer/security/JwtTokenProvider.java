@@ -35,11 +35,6 @@ public class JwtTokenProvider {
         byte[] keyBytes = deriveKeyBytes(jwtSecret);
         this.secretKey = Keys.hmacShaKeyFor(keyBytes);
 
-        String masked = jwtSecret.length() > 8
-            ? jwtSecret.substring(0, 4) + "..." + jwtSecret.substring(jwtSecret.length() - 4)
-            : "***";
-        log.info("JwtTokenProvider initialized - secret length: {} chars, preview: {}, derived key length: {} bytes",
-                jwtSecret.length(), masked, keyBytes.length);
     }
 
     /**
@@ -103,7 +98,7 @@ public class JwtTokenProvider {
         } catch (MalformedJwtException ex) {
             log.error("Invalid JWT token - malformed: {}", ex.getMessage());
         } catch (ExpiredJwtException ex) {
-            log.error("Expired JWT token - expired at: {}", ex.getClaims().getExpiration());
+            log.debug("Expired JWT token - expired at: {}", ex.getClaims().getExpiration());
         } catch (UnsupportedJwtException ex) {
             log.error("Unsupported JWT token: {}", ex.getMessage());
         } catch (IllegalArgumentException ex) {
