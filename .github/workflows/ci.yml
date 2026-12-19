@@ -1,0 +1,21 @@
+# Tests only. Nothing is deployed from here.
+name: Cricket Scorer Backend Tests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "20"
+          cache: maven
+      # The tests start a throwaway MariaDB, which needs these.
+      - run: sudo apt-get update && sudo apt-get install -y libaio1 libncurses5
+      - run: mvn -B verify
