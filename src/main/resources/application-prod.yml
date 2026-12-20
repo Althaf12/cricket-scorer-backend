@@ -1,28 +1,35 @@
 spring:
-  application:
-    name: CricketScorer
   config:
-    activate:
-      on-profile: prod
-  # Production secrets come from Hashicorp Vault
+    import: vault://
   cloud:
     vault:
-      enabled: true
-      token: ${VAULT_TOKEN}
+      uri: ${VAULT_ADDR}
+      authentication: APPROLE
+      approle:
+        role-id: ${VAULT_ROLE_ID}
+        secret-id: ${VAULT_SECRET_ID}
+      fail-fast: false
       kv:
         enabled: true
+        backend: secret
+        default-context: eternivity/auth
+        profiles-separator: DISABLED
 
-  # Production DB settings via environment variables (no secrets committed)
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    url: ${db_url_cricketscorer}
+    username: ${db_username}
+    password: ${db_password}
+
+jwt:
+  secret: ${jwt_secret}
+
+server:
+  # Only the Cloudflare tunnel on this machine needs to reach the backend.
+  address: 127.0.0.1
 
 app:
   cors:
     allowed-origins: https://cricket.eternivity.com
-
-# JWT secret from Vault / environment - must match eternivity-auth
-jwt:
-  secret: ${JWT_SECRET}
-  issuer: https://auth.eternivity.com
+  rate-limit:
+    # Cloudflare puts the visitor's address in this header.
+    client-ip-header: CF-Connecting-IP

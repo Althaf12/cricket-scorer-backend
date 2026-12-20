@@ -21,6 +21,7 @@ import java.util.UUID;
 /**
  * Public live links. The token is derived from a server secret, so the owner can be shown the same
  * link again although the database only holds its hash. Raising linkVersion retires the old link.
+ * If the secret changes, links stop working until the owner opens the share sheet, which renews them.
  */
 @Service
 @Transactional
@@ -33,17 +34,20 @@ public class MatchAccessService {
     private final MatchAccessRepository access;
     private final String secret;
 
-    public MatchAccessService(MatchRepository matches, MatchAccessRepository access, @Value("${jwt.secret}") String secret) {
+    public MatchAccessService(MatchRepository matches, MatchAccessRepository access, @Value("${app.public-link.secret:${jwt.secret}}") String secret) {
         this.matches = matches;
         this.access = access;
         this.secret = secret;
     }
 
-    /** The current token, or null when the match is not shared. */
-    @Transactional(readOnly = true)
+    /** The current token, or null when the match is not shared. Also renews the stored hash after a secret change. */
     public String current(String ownerId, UUID matchId) {
         owned(ownerId, matchId);
-        return access.findByMatch_Id(matchId).filter(a -> ACTIVE.equals(a.getAccessStatus())).map(this::token).orElse(null);
+        return access.findByMatch_Id(matchId).filter(a -> ACTIVE.equals(a.getAccessStatus())).map(entry -> {
+            String token = token(entry);
+            entry.setPublicViewingTokenHash(hash(token));
+            return token;
+        }).orElse(null);
     }
 
     /** Shares the match. Returns the existing link if there is one, unless a fresh one is asked for. */

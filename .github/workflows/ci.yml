@@ -1,10 +1,15 @@
-# Tests only. Nothing is deployed from here.
-name: Cricket Scorer Backend Tests
+# Tests and builds on GitHub's machines, then the runner on the Pi installs the finished jar.
+# Nothing is compiled on the Pi. One-time server setup: deploy/README.md.
+name: Cricket Scorer Backend
 
 on:
   push:
-    branches: ["main"]
+    branches: ["master"]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -19,3 +24,28 @@ jobs:
       # The tests start a throwaway MariaDB, which needs these.
       - run: sudo apt-get update && sudo apt-get install -y libaio1 libncurses5
       - run: mvn -B verify
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: backend-jar
+          path: target/cricket-scorer-backend-*.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: [self-hosted, Linux, ARM64]
+    concurrency:
+      group: cricket-scorer-backend-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-jar
+          path: ${{ runner.temp }}/backend-jar
+      - name: Install on the Pi
+        run: sudo /usr/local/sbin/cricket-scorer-deploy backend "$RUNNER_TEMP/backend-jar" "$GITHUB_SHA"
+      - name: Clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/backend-jar"
