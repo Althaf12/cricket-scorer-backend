@@ -88,7 +88,8 @@ public class JwtTokenProvider {
                     .getPayload();
 
             String tokenType = claims.get("type", String.class);
-            if (tokenType != null && !"access".equals(tokenType)) {
+            // Every sign-in token from auth says type=access; refuse anything else, including none
+            if (!"access".equals(tokenType)) {
                 log.warn("JWT token is not an access token, type: {}", tokenType);
                 return false;
             }

@@ -240,7 +240,8 @@ class MatchApiTest extends ApiTest {
         CompletableFuture<Void> stream = http.sendAsync(
                 visitor.request("/api/public/matches/" + token + "/stream").GET().build(),
                 HttpResponse.BodyHandlers.ofLines()).thenAcceptAsync(r ->
-                r.body().filter(l -> l.startsWith("data:")).forEach(l -> versions.add(l.substring(5))));
+                // As EventSource does: drop "data:" and one optional space after it
+                r.body().filter(l -> l.startsWith("data:")).forEach(l -> versions.add(l.substring(5).replaceFirst("^ ", ""))));
         assertEquals(String.valueOf(g.version), versions.poll(10, TimeUnit.SECONDS));
         g.start(g.a, g.b.get(0)).ok();
         assertEquals(String.valueOf(g.version), versions.poll(10, TimeUnit.SECONDS));

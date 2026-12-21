@@ -100,7 +100,7 @@ abstract class ApiTest {
     }
 
     static String token(String userId) {
-        return Jwts.builder().subject(userId).claim("username", userId).claim("email", userId + "@example.com")
+        return Jwts.builder().subject(userId).claim("type", "access").claim("username", userId).claim("email", userId + "@example.com")
                 .expiration(new Date(System.currentTimeMillis() + 600_000))
                 .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).compact();
     }

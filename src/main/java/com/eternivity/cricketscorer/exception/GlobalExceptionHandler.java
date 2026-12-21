@@ -13,7 +13,6 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
-import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.time.LocalDateTime;
@@ -58,10 +57,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return body(ex.getMessage(), HttpStatus.UNPROCESSABLE_ENTITY);
     }
 
-    /** A live viewer closed the page; there is nobody to answer. */
-    @ExceptionHandler(AsyncRequestNotUsableException.class)
-    public void clientGone() {
-    }
+    // A live viewer closing the page (AsyncRequestNotUsableException) is handled by the base class.
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> unexpected(Exception ex) {

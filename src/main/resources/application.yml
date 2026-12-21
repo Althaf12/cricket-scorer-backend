@@ -1,12 +1,14 @@
 spring:
   application:
     name: CricketScorer
+  # Jackson 3 (Spring Boot 4) already writes dates as ISO-8601 text; keep Jackson 2's tolerance of null for primitives
   jackson:
-    serialization:
-      write-dates-as-timestamps: false
     deserialization:
       fail-on-unknown-properties: false
+      fail-on-null-for-primitives: false
   jpa:
+    # The server is MariaDB. Hibernate 7's MySQL dialect writes SQL MariaDB rejects (FOR UPDATE OF).
+    database-platform: org.hibernate.dialect.MariaDBDialect
     open-in-view: false
     hibernate:
       ddl-auto: none
