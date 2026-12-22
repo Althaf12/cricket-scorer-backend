@@ -17,13 +17,15 @@ import java.util.stream.Stream;
 public class MatchViewService {
 
     private final TeamRepository teams;
+    private final PlayerRepository playerRecords;
     private final MatchPlayerRepository squads;
     private final InningsRepository innings;
     private final DeliveryRepository deliveries;
 
-    public MatchViewService(TeamRepository teams, MatchPlayerRepository squads,
+    public MatchViewService(TeamRepository teams, PlayerRepository playerRecords, MatchPlayerRepository squads,
                             InningsRepository innings, DeliveryRepository deliveries) {
         this.teams = teams;
+        this.playerRecords = playerRecords;
         this.squads = squads;
         this.innings = innings;
         this.deliveries = deliveries;
@@ -33,9 +35,10 @@ public class MatchViewService {
     public MatchView full(Match match) {
         List<Innings> played = innings.findByMatch_IdInOrderByInningsNumberAsc(List.of(match.getId()));
         Map<UUID, List<Delivery>> balls = deliveriesByInnings(played);
-        Map<UUID, List<MatchView.SquadPlayer>> players = squads.findByMatchIdOrderByBattingOrderAsc(match.getId())
-                .stream().collect(Collectors.groupingBy(MatchPlayer::getTeamId,
-                        Collectors.mapping(MatchViewService::squadPlayer, Collectors.toList())));
+        List<MatchPlayer> squad = squads.findByMatchIdOrderByBattingOrderAsc(match.getId());
+        Map<UUID, String> current = currentNames(squad);
+        Map<UUID, List<MatchView.SquadPlayer>> players = squad.stream().collect(Collectors.groupingBy(MatchPlayer::getTeamId,
+                Collectors.mapping(p -> squadPlayer(p, current), Collectors.toList())));
         Map<UUID, Team> names = teamsById(List.of(match));
         return new MatchView(info(match), sides(match, names, players),
                 played.stream().map(i -> inningsView(i, balls.getOrDefault(i.getId(), List.of()))).toList());
@@ -73,8 +76,23 @@ public class MatchViewService {
         }).toList();
     }
 
-    private static MatchView.SquadPlayer squadPlayer(MatchPlayer p) {
-        return new MatchView.SquadPlayer(p.getPlayerId(), p.getPlayerName(), p.getBattingOrder(),
+    /**
+     * Each player's name as it is now, so a rename shows in every match. Includes deleted players:
+     * their old matches keep their last name. The name stored with the squad is only a fallback.
+     */
+    private Map<UUID, String> currentNames(List<MatchPlayer> squad) {
+        Set<UUID> ids = squad.stream().map(MatchPlayer::getPlayerId).filter(Objects::nonNull).collect(Collectors.toSet());
+        if (ids.isEmpty()) return Map.of();
+        return playerRecords.findAllById(ids).stream().collect(Collectors.toMap(Player::getId, MatchViewService::shownName));
+    }
+
+    /** The display name when there is one, otherwise the full name: the same rule as when the squad is picked. */
+    static String shownName(Player p) {
+        return p.getDisplayName() == null || p.getDisplayName().isBlank() ? p.getFullName() : p.getDisplayName();
+    }
+
+    private static MatchView.SquadPlayer squadPlayer(MatchPlayer p, Map<UUID, String> current) {
+        return new MatchView.SquadPlayer(p.getPlayerId(), current.getOrDefault(p.getPlayerId(), p.getPlayerName()), p.getBattingOrder(),
                 p.isCaptain(), p.isKeeper(), p.isSubstitute());
     }
 
