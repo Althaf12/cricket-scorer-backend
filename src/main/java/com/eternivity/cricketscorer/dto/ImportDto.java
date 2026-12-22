@@ -29,9 +29,13 @@ public final class ImportDto {
 
     public record TournamentItem(@NotNull UUID id, @NotNull @Valid TournamentDto.Request data, @NotNull List<UUID> teamIds) {}
 
-    /** finalStatus is ABANDONED, NO_RESULT or TIE when the result did not come from the balls alone. */
+    /**
+     * finalStatus is ABANDONED, NO_RESULT or TIE when the result did not come from the balls alone.
+     * For a quick match, the device's stand-in ids for each side in batting order.
+     */
     public record MatchItem(@NotNull UUID id, @NotNull @Valid MatchRequest data,
-                            @NotNull @Size(max = 12) @Valid List<InningsItem> innings, String finalStatus) {}
+                            @NotNull @Size(max = 12) @Valid List<InningsItem> innings, String finalStatus,
+                            @Size(max = 11) List<UUID> teamAStandIns, @Size(max = 11) List<UUID> teamBStandIns) {}
 
     /** lastManStands may be left out when it is the same as the match's. */
     public record InningsItem(@NotNull UUID strikerId, @NotNull UUID nonStrikerId, @NotNull UUID bowlerId,

@@ -100,6 +100,10 @@ public class ImportService {
     private UUID replay(String ownerId, Session s, MatchItem item, String clientRef) {
         MatchView view = matches.create(ownerId, s.remap(item.data()), clientRef);
         UUID matchId = view.match().id();
+        if (view.match().quick()) {
+            s.standIns(matchId, view.teams().get(0).id(), item.teamAStandIns());
+            s.standIns(matchId, view.teams().get(1).id(), item.teamBStandIns());
+        }
         for (InningsItem i : item.innings()) {
             UUID inningsId = UUID.randomUUID();
             view = scoring.startInnings(ownerId, matchId, new StartInnings(view.match().version(), inningsId,
@@ -137,6 +141,12 @@ public class ImportService {
                 if (!expected) log.warn("Import of {} {} failed", type, id, ex);
                 results.add(new Result(type, id, null, "FAILED", expected ? ex.getMessage() : "This could not be saved"));
             }
+        }
+
+        /** A quick match's stand-ins on the device become the server's, side by side in batting order. */
+        void standIns(UUID matchId, UUID teamId, List<UUID> deviceIds) {
+            if (deviceIds == null) return;
+            for (int n = 1; n <= deviceIds.size(); n++) serverIds.put(deviceIds.get(n - 1), Squads.standIn(matchId, teamId, n));
         }
 
         UUID map(UUID deviceId) {
