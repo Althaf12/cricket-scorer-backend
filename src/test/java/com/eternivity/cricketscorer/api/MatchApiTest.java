@@ -257,6 +257,23 @@ class MatchApiTest extends ApiTest {
     }
 
     @Test
+    void matchesShowEachPlayersCurrentName() {
+        Game g = new Game(owner, 1, Map.of());
+        g.start(g.a, g.b.get(0)).ok();
+        String renamed = g.a.get(0), gone = g.a.get(1);
+        owner.call("PUT", "/api/v1/players/" + renamed, Map.of("fullName", "Renamed Batter")).ok();
+        owner.call("DELETE", "/api/v1/players/" + gone, null);
+
+        JsonNode squad = owner.get(g.path("")).ok().at("/teams/0/players");
+        assertEquals("Renamed Batter", squad.get(0).get("name").asText());
+        assertTrue(squad.get(1).get("name").asText().startsWith("Lion 2 "), "a deleted player keeps their last name");
+
+        owner.call("PUT", "/api/v1/players/" + renamed, Map.of("fullName", "Renamed Batter", "displayName", "R. Batter")).ok();
+        String token = owner.call("POST", g.path("/public-link"), null).ok().get("token").asText();
+        assertEquals("R. Batter", visitor.get("/api/public/matches/" + token).ok().at("/teams/0/players/0/name").asText());
+    }
+
+    @Test
     void refusesOtherOriginsAndBadInput() {
         HttpRequest.BodyPublisher body = HttpRequest.BodyPublishers.ofString("{\"name\":\"Evil\"}");
         assertEquals(403, owner.send(owner.request("/api/v1/teams").header("Origin", "http://evil.test").POST(body).build()).status());

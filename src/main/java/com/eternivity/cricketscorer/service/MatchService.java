@@ -146,8 +146,7 @@ public class MatchService {
         for (MatchRequest.SquadEntry e : entries) {
             Player player = known.get(e.playerId());
             if (player == null) throw new ResourceNotFoundException("Player", "id", e.playerId());
-            String name = player.getDisplayName() == null || player.getDisplayName().isBlank()
-                    ? player.getFullName() : player.getDisplayName();
+            String name = MatchViewService.shownName(player);
             squad.add(new MatchPlayer(null, match.getId(), teamId, player.getId(), name, squad.size() + 1,
                     e.captain(), e.keeper(), e.substitute()));
         }
