@@ -51,6 +51,7 @@ public class MatchService {
         match.setOwnerId(ownerId);
         match.setStatus("PLANNED");
         match.setClientRef(clientRef);
+        match.setQuick(Boolean.TRUE.equals(request.quick()));
         return save(ownerId, match, request);
     }
 
@@ -59,6 +60,9 @@ public class MatchService {
         Match match = matches.findForUpdate(ownerId, id).orElseThrow(() -> new ResourceNotFoundException("Match", "id", id));
         if (!"PLANNED".equals(match.getStatus())) {
             throw new BadRequestException("A match cannot be changed once play has started");
+        }
+        if (match.isQuick() != Boolean.TRUE.equals(request.quick())) {
+            throw new BadRequestException("A quick match cannot become a full match, or the other way round");
         }
         match.setVersion(match.getVersion() + 1);
         return save(ownerId, match, request);
@@ -85,6 +89,12 @@ public class MatchService {
                 && tournaments.findByOwnerIdAndIdAndDeletedFalse(ownerId, r.tournamentId()).isEmpty()) {
             throw new ResourceNotFoundException("Tournament", "id", r.tournamentId());
         }
+        if (match.isQuick()) {
+            if (r.tournamentId() != null) throw new BadRequestException("A quick match cannot be part of a tournament");
+            if (!empty(r.teamASquad()) || !empty(r.teamBSquad())) {
+                throw new BadRequestException("A quick match has no squads: its players are made up for it");
+            }
+        }
         Constants.check(r.matchFormat(), Constants.VALID_MATCH_FORMATS, "matchFormat");
         Constants.check(r.ballType(), Constants.VALID_BALL_TYPES, "ballType");
         Constants.check(r.stage(), Constants.VALID_STAGES, "stage");
@@ -104,7 +114,7 @@ public class MatchService {
         match.setMatchFormat(r.matchFormat());
         match.setOversPerInnings(r.oversPerInnings());
         match.setPlayersPerTeam(r.playersPerTeam());
-        match.setMaxOversPerBowler(r.maxOversPerBowler());
+        match.setMaxOversPerBowler(match.isQuick() ? null : r.maxOversPerBowler());
         match.setBallsPerOver(Objects.requireNonNullElse(r.ballsPerOver(), 6));
         match.setFreeHitEnabled(!Boolean.FALSE.equals(r.freeHitEnabled()));
         match.setSuperOverEnabled(Boolean.TRUE.equals(r.superOverEnabled()));
@@ -127,6 +137,10 @@ public class MatchService {
         }
         squads.saveAllAndFlush(chosen);
         return views.full(match);
+    }
+
+    private static boolean empty(List<?> list) {
+        return list == null || list.isEmpty();
     }
 
     private List<MatchPlayer> squad(String ownerId, Match match, UUID teamId, List<MatchRequest.SquadEntry> entries) {

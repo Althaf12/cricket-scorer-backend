@@ -31,7 +31,9 @@ public record MatchRequest(
         UUID tossWinnerId,
         String tossDecision,
         @Valid @Size(max = 20) List<SquadEntry> teamASquad,
-        @Valid @Size(max = 20) List<SquadEntry> teamBSquad) {
+        @Valid @Size(max = 20) List<SquadEntry> teamBSquad,
+        /** A quick match: no squads, no tournament. Null means a full match. */
+        Boolean quick) {
 
     /** In batting order. */
     public record SquadEntry(@NotNull UUID playerId, boolean captain, boolean keeper, boolean substitute) {}

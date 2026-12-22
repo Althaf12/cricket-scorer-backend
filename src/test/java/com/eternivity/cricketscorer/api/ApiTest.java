@@ -115,20 +115,30 @@ abstract class ApiTest {
         JsonNode view;
 
         Game(Client owner, int overs, Map<String, Object> extra) {
+            this(owner, overs, extra, false);
+        }
+
+        /** A quick match has no players: its sides are the stand-ins the server makes up. */
+        Game(Client owner, int overs, Map<String, Object> extra, boolean quick) {
             this.owner = owner;
             String tag = UUID.randomUUID().toString().substring(0, 8);
             teamA = owner.create("teams", Map.of("name", "Lions " + tag));
             teamB = owner.create("teams", Map.of("name", "Tigers " + tag));
-            for (int i = 1; i <= 3; i++) {
+            for (int i = 1; i <= 3 && !quick; i++) {
                 a.add(owner.create("players", Map.of("fullName", "Lion " + i + " " + tag)));
                 b.add(owner.create("players", Map.of("fullName", "Tiger " + i + " " + tag)));
             }
             Map<String, Object> body = new HashMap<>(Map.of("teamAId", teamA, "teamBId", teamB, "matchFormat", "CUSTOM",
                     "oversPerInnings", overs, "playersPerTeam", 3, "tossWinnerId", teamA, "tossDecision", "BAT",
                     "teamASquad", squad(a), "teamBSquad", squad(b)));
+            if (quick) body.put("quick", true);
             body.putAll(extra);
             see(owner.call("POST", "/api/v1/matches", body).ok());
             id = view.at("/match/id").asText();
+            if (quick) {
+                view.at("/teams/0/players").forEach(p -> a.add(p.get("playerId").asText()));
+                view.at("/teams/1/players").forEach(p -> b.add(p.get("playerId").asText()));
+            }
             owner.session = owner.call("POST", "/api/v1/matches/" + id + "/lease", null).ok().get("sessionId").asText();
         }
 

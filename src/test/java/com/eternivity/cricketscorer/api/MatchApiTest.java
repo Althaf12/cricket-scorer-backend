@@ -356,6 +356,35 @@ class MatchApiTest extends ApiTest {
         assertEquals(1, owner.get("/api/v1/matches").ok().size());
     }
 
+    @Test
+    void importsAGuestQuickMatch() {
+        String t1 = id(), t2 = id(), match = id(), innings = id();
+        List<String> north = List.of(id(), id()), south = List.of(id(), id());
+        List<Map<String, Object>> balls = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            balls.add(Map.of("expectedVersion", 0, "eventId", id(), "inningsId", innings, "strikerId", north.get(0),
+                    "nonStrikerId", north.get(1), "bowlerId", south.get(0), "batterRuns", 3, "extraType", "NONE"));
+        }
+        Map<String, Object> data = Map.of(
+                "players", List.of(),
+                "teams", List.of(team(t1, "Quick North " + t1.substring(0, 6)), team(t2, "Quick South " + t2.substring(0, 6))),
+                "tournaments", List.of(),
+                "matches", List.of(Map.of("id", match, "teamAStandIns", north, "teamBStandIns", south,
+                        "data", Map.of("teamAId", t1, "teamBId", t2, "matchFormat", "CUSTOM", "oversPerInnings", 1,
+                                "playersPerTeam", 2, "tossWinnerId", t1, "tossDecision", "BAT", "quick", true,
+                                "teamASquad", List.of(), "teamBSquad", List.of()),
+                        "innings", List.of(Map.of("strikerId", north.get(0), "nonStrikerId", north.get(1),
+                                "bowlerId", south.get(0), "balls", balls)))));
+        JsonNode first = owner.call("POST", "/api/v1/import", data).ok();
+        first.forEach(r -> assertEquals("CREATED", r.get("outcome").asText(), r.toString()));
+        JsonNode view = owner.get("/api/v1/matches/" + first.at("/2/serverId").asText()).ok();
+        assertTrue(view.at("/match/quick").asBoolean());
+        assertEquals(18, view.at("/innings/0/totalRuns").asInt());
+        assertEquals("Player 1", view.at("/teams/0/players/0/name").asText());
+
+        owner.call("POST", "/api/v1/import", data).ok().forEach(r -> assertEquals("EXISTING", r.get("outcome").asText()));
+    }
+
     private static String id() {
         return UUID.randomUUID().toString();
     }

@@ -65,6 +65,10 @@ public class Match {
     @Column(name = "last_man_stands", nullable = false)
     private boolean lastManStands = false;
 
+    /** Scored with team names only, by stand-in players. Fixed when the match is created. */
+    @Column(name = "is_quick", nullable = false)
+    private boolean quick = false;
+
     @Column(name = "ball_type", length = 20)
     private String ballType;
 
