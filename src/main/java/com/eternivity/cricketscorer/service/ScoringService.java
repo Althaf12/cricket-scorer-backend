@@ -31,7 +31,7 @@ public class ScoringService {
     public record MatchChanged(UUID matchId, long version) {}
 
     private final MatchRepository matches;
-    private final MatchPlayerRepository squads;
+    private final Squads squads;
     private final InningsRepository inningsRepository;
     private final DeliveryRepository deliveries;
     private final TeamRepository teams;
@@ -39,7 +39,7 @@ public class ScoringService {
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
 
-    public ScoringService(MatchRepository matches, MatchPlayerRepository squads, InningsRepository inningsRepository,
+    public ScoringService(MatchRepository matches, Squads squads, InningsRepository inningsRepository,
                           DeliveryRepository deliveries, TeamRepository teams, MatchViewService views,
                           EntityManager entityManager, ApplicationEventPublisher events) {
         this.matches = matches;
@@ -261,7 +261,7 @@ public class ScoringService {
         Play play = new Play();
         play.match = matches.findForUpdate(ownerId, matchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Match", "id", matchId));
-        play.sides = squads.findByMatchIdOrderByBattingOrderAsc(matchId).stream()
+        play.sides = squads.of(play.match).stream()
                 .collect(Collectors.groupingBy(MatchPlayer::getTeamId));
         List<Innings> stored = inningsRepository.findByMatch_IdInOrderByInningsNumberAsc(List.of(matchId));
         Map<UUID, List<Delivery>> balls = views.deliveriesByInnings(stored);

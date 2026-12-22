@@ -150,7 +150,7 @@ public class ImportService {
             return new MatchRequest(r.title(), map(r.teamAId()), map(r.teamBId()), map(r.tournamentId()), r.stage(),
                     r.matchNumber(), r.matchFormat(), r.oversPerInnings(), r.playersPerTeam(), r.maxOversPerBowler(),
                     r.ballsPerOver(), r.freeHitEnabled(), r.superOverEnabled(), r.lastManStands(), r.wideRuns(), r.noBallRuns(), r.ballType(),
-                    r.venue(), r.matchDate(), map(r.tossWinnerId()), r.tossDecision(), remap(r.teamASquad()), remap(r.teamBSquad()));
+                    r.venue(), r.matchDate(), map(r.tossWinnerId()), r.tossDecision(), remap(r.teamASquad()), remap(r.teamBSquad()), r.quick());
         }
 
         private List<MatchRequest.SquadEntry> remap(List<MatchRequest.SquadEntry> squad) {

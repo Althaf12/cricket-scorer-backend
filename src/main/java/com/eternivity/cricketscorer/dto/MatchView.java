@@ -17,7 +17,7 @@ public record MatchView(MatchInfo match, List<TeamView> teams, List<InningsView>
     public record MatchInfo(
             UUID id, String title, UUID tournamentId, String stage, Integer matchNumber,
             String matchFormat, int oversPerInnings, int playersPerTeam, Integer maxOversPerBowler, int ballsPerOver,
-            boolean freeHitEnabled, boolean superOverEnabled, boolean lastManStands, int wideRuns, int noBallRuns,
+            boolean freeHitEnabled, boolean superOverEnabled, boolean lastManStands, boolean quick, int wideRuns, int noBallRuns,
             String ballType, String venue, LocalDate matchDate, UUID tossWinnerId, String tossDecision,
             String status, String resultType, UUID winnerTeamId, String matchResult, long version,
             @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss") LocalDateTime createdAt,

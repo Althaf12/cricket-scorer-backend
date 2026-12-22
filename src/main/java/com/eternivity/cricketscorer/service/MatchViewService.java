@@ -18,11 +18,11 @@ public class MatchViewService {
 
     private final TeamRepository teams;
     private final PlayerRepository playerRecords;
-    private final MatchPlayerRepository squads;
+    private final Squads squads;
     private final InningsRepository innings;
     private final DeliveryRepository deliveries;
 
-    public MatchViewService(TeamRepository teams, PlayerRepository playerRecords, MatchPlayerRepository squads,
+    public MatchViewService(TeamRepository teams, PlayerRepository playerRecords, Squads squads,
                             InningsRepository innings, DeliveryRepository deliveries) {
         this.teams = teams;
         this.playerRecords = playerRecords;
@@ -35,7 +35,7 @@ public class MatchViewService {
     public MatchView full(Match match) {
         List<Innings> played = innings.findByMatch_IdInOrderByInningsNumberAsc(List.of(match.getId()));
         Map<UUID, List<Delivery>> balls = deliveriesByInnings(played);
-        List<MatchPlayer> squad = squads.findByMatchIdOrderByBattingOrderAsc(match.getId());
+        List<MatchPlayer> squad = squads.of(match);
         Map<UUID, String> current = currentNames(squad);
         Map<UUID, List<MatchView.SquadPlayer>> players = squad.stream().collect(Collectors.groupingBy(MatchPlayer::getTeamId,
                 Collectors.mapping(p -> squadPlayer(p, current), Collectors.toList())));
@@ -99,7 +99,7 @@ public class MatchViewService {
     private static MatchView.MatchInfo info(Match m) {
         return new MatchView.MatchInfo(m.getId(), m.getTitle(), m.getTournamentId(), m.getStage(), m.getMatchNumber(),
                 m.getMatchFormat(), m.getOversPerInnings(), m.getPlayersPerTeam(), m.getMaxOversPerBowler(), m.getBallsPerOver(),
-                m.isFreeHitEnabled(), m.isSuperOverEnabled(), m.isLastManStands(), m.getWideRuns(), m.getNoBallRuns(),
+                m.isFreeHitEnabled(), m.isSuperOverEnabled(), m.isLastManStands(), m.isQuick(), m.getWideRuns(), m.getNoBallRuns(),
                 m.getBallType(), m.getVenue(), m.getMatchDate(), m.getTossWinnerId(), m.getTossDecision(),
                 m.getStatus(), m.getResultType(), m.getWinnerTeamId(), m.getMatchResult(), m.getVersion(),
                 m.getCreatedAt(), m.getUpdatedAt());
