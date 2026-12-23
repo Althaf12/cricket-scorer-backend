@@ -3,8 +3,10 @@ package com.eternivity.cricketscorer.service;
 import com.eternivity.cricketscorer.exception.ResourceNotFoundException;
 import com.eternivity.cricketscorer.model.Match;
 import com.eternivity.cricketscorer.model.MatchAccess;
+import com.eternivity.cricketscorer.model.User;
 import com.eternivity.cricketscorer.repository.MatchAccessRepository;
 import com.eternivity.cricketscorer.repository.MatchRepository;
+import com.eternivity.cricketscorer.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,11 +34,14 @@ public class MatchAccessService {
 
     private final MatchRepository matches;
     private final MatchAccessRepository access;
+    private final UserRepository users;
     private final String secret;
 
-    public MatchAccessService(MatchRepository matches, MatchAccessRepository access, @Value("${app.public-link.secret:${jwt.secret}}") String secret) {
+    public MatchAccessService(MatchRepository matches, MatchAccessRepository access, UserRepository users,
+                              @Value("${app.public-link.secret:${jwt.secret}}") String secret) {
         this.matches = matches;
         this.access = access;
+        this.users = users;
         this.secret = secret;
     }
 
@@ -84,6 +89,8 @@ public class MatchAccessService {
         return access.findByPublicViewingTokenHash(hash(token))
                 .filter(a -> ACTIVE.equals(a.getAccessStatus()))
                 .flatMap(a -> matches.findByIdAndDeletedFalse(a.getMatch().getId()))
+                .filter(m -> m.getOwnerId() == null || users.findById(m.getOwnerId())
+                        .filter(u -> User.CLOSING.equals(u.getStatus())).isEmpty())
                 .orElseThrow(() -> new ResourceNotFoundException("This live link is not active"));
     }
 

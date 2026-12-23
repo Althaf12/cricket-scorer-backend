@@ -26,7 +26,8 @@ public class UserService {
             created.setCreatedAt(now);
             return created;
         });
-        user.setStatus("ACTIVE");
+        // A tab left open must not undo the closing of the account
+        if (!User.CLOSING.equals(user.getStatus())) user.setStatus("ACTIVE");
         user.setEmail(email);
         user.setLastSeenAt(now);
         users.save(user);

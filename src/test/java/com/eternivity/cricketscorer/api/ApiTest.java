@@ -22,7 +22,7 @@ import java.util.*;
 abstract class ApiTest {
 
     static final String ORIGIN = "http://app.test";
-    private static final String SECRET = "test-only-secret-that-is-long-enough-for-hmac-signing!!";
+    static final String SECRET = "test-only-secret-that-is-long-enough-for-hmac-signing!!";
     private static final String DATABASE_URL = TestDatabase.start();
 
     static final ObjectMapper JSON = new ObjectMapper();

@@ -39,6 +39,8 @@ public class SecurityConfig {
                 // Continuations of requests that were already authorized (live streams, error pages).
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                // Account closing, called by the auth service: the controller checks its own kind of token
+                .requestMatchers(HttpMethod.POST, "/api/internal/account/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health", "/api/public/**").permitAll()
                 .anyRequest().authenticated()
             )

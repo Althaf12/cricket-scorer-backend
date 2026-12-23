@@ -13,6 +13,9 @@ import java.time.LocalDateTime;
 @Table(name = "users")
 public class User {
 
+    /** status while the account waits to be erased; see AccountService. */
+    public static final String CLOSING = "CLOSING";
+
     @Id
     @Column(name = "user_id", length = 100)
     private String userId;
