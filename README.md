@@ -1,6 +1,6 @@
 # Cricket Scorer Backend
 
-Java 20, Spring Boot 3.2, MariaDB, Flyway. Port 8083.
+Spring Boot 4.2 (compiled for Java 17), MariaDB, Flyway. Port 8083.
 
 ## Run it
 
