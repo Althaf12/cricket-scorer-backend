@@ -31,7 +31,9 @@ The same rules exist in the frontend's `src/engine`. `src/test/resources/scoring
 
 ## Production
 
-Needs `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` and `VAULT_TOKEN`.
+Needs `db_url_cricketscorer`, `db_username`, `db_password` and `jwt_secret` (see `application-prod.yml`). Pushes to `master`
+are tested and built on GitHub, then installed on the production server, which goes back to the previous release if the new
+one does not start. Pushes to `develop` go to the test server.
 
 - Run **one** instance: scorer leases, rate limits and live viewers are kept in memory.
 - Set `app.cors.allowed-origins` to the frontend's address. It also decides who may send changes.
