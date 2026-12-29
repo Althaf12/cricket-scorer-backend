@@ -48,7 +48,7 @@ class MetricsPortTest extends ApiTest {
     @Test
     void theManagementPortServesOnlyHealthAndMetrics() throws Exception {
         String id = UUID.randomUUID().toString();
-        fetch(port, "/api/v1/matches/" + id, true);
+        assertThat(fetch(port, "/api/v1/matches/" + id, true).headers().firstValue("X-Request-Id")).isPresent();
 
         HttpResponse<String> metrics = fetch(managementPort, "/actuator/prometheus", false);
         assertThat(metrics.statusCode()).isEqualTo(200);
