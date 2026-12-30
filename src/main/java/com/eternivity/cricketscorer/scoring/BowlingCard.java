@@ -18,4 +18,9 @@ public class BowlingCard {
     BowlingCard(String playerId) {
         this.playerId = playerId;
     }
+
+    /** Overs bowled in full or in part. */
+    public int oversBegun() {
+        return oversTouched.size();
+    }
 }

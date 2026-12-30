@@ -125,6 +125,75 @@ class MatchApiTest extends ApiTest {
         return r;
     }
 
+    @Test
+    void oversCanBeChangedUntilTheSecondInnings() {
+        Game g = new Game(owner, 2, Map.of("maxOversPerBowler", 1));
+        overs(g, 3, 1).ok();
+        assertEquals(3, g.view.at("/match/oversPerInnings").asInt(), "before play too");
+        g.start(g.a, g.b.get(0)).ok();
+        g.bowl(g.b.get(0), 1, 0, 0, 0, 0, 0);
+        g.bowl(g.b.get(1), 1, 0, 0);
+        assertEquals(422, overs(g, 1, 1).status(), "more were already bowled");
+        assertEquals(422, overs(g, 4, 1).status(), "three bowlers cannot bowl four");
+        assertEquals(400, overs(g, 51, 50).status());
+        assertEquals(g.view, owner.get(g.path("")).ok());
+
+        overs(g, 2, 1).ok();
+        assertEquals("ONGOING", g.view.at("/innings/0/status").asText());
+        assertEquals(g.b.get(1), g.view.at("/innings/0/bowlerId").asText(), "whoever is on keeps their place");
+        long version = g.version;
+        overs(g, 2, 1).ok();
+        assertEquals(version, g.version, "repeating it changes nothing");
+        g.bowl(g.b.get(1), 0, 0, 0);
+        assertEquals("COMPLETED", g.view.at("/innings/0/status").asText());
+
+        overs(g, 4, 2).ok();
+        assertEquals("ONGOING", g.view.at("/innings/0/status").asText(), "goes on with more overs");
+        g.see(owner.call("PUT", g.path("/on-field"), Map.of("expectedVersion", g.version, "strikerId", g.a.get(0),
+                "nonStrikerId", g.a.get(1), "bowlerId", g.b.get(0))).ok());
+        overs(g, 3, null).ok();
+        assertTrue(g.view.at("/match/maxOversPerBowler").isNull(), "the limit can go");
+        overs(g, 3, 1).ok();
+        assertTrue(g.view.at("/innings/0/bowlerId").isNull(), "has no overs left under the new limit");
+        overs(g, 2, 1).ok();
+        assertEquals("COMPLETED", g.view.at("/innings/0/status").asText(), "ends when cut to what was bowled");
+        g.start(g.b, g.a.get(0)).ok();
+        assertEquals(422, overs(g, 3, 1).status());
+        g.bowl(g.a.get(0), 0, 0, 0, 0, 0, 0);
+        g.bowl(g.a.get(1), 0, 0, 0, 0, 0, 0);
+        assertEquals("COMPLETED", g.match("status"), "the second innings has the new length");
+    }
+
+    private Reply overs(Game g, int overs, Integer limit) {
+        Map<String, Object> body = new HashMap<>(Map.of("expectedVersion", g.version, "overs", overs));
+        if (limit != null) body.put("maxOversPerBowler", limit);
+        Reply r = owner.call("PUT", g.path("/overs"), body);
+        if (r.status() == 200) g.see(r.body());
+        return r;
+    }
+
+    @Test
+    void bothBattersCanGoOffAndComeBack() {
+        Game g = new Game(owner, 2, Map.of());
+        g.start(g.a, g.b.get(0)).ok();
+        g.bowl(g.b.get(0), 4);
+        g.send(off(g, g.a.get(0), g.a.get(1), g.a.get(0))).ok();
+        assertTrue(g.view.at("/innings/0/strikerId").isNull());
+        g.send(off(g, g.a.get(2), g.a.get(1), g.a.get(1))).ok();
+        g.see(owner.call("PUT", g.path("/on-field"), Map.of("expectedVersion", g.version, "strikerId", g.a.get(2),
+                "nonStrikerId", g.a.get(0), "bowlerId", g.b.get(0))).ok());
+        assertEquals(0, g.view.at("/innings/0/wicketsLost").asInt());
+        assertEquals(1, g.view.at("/innings/0/legalBalls").asInt());
+        g.send(g.ball(g.a.get(2), g.a.get(0), g.b.get(0), 1)).ok();
+        assertEquals(g.a.get(0), g.view.at("/innings/0/strikerId").asText());
+    }
+
+    private static Map<String, Object> off(Game g, String striker, String partner, String leaving) {
+        Map<String, Object> ball = g.ball(striker, partner, g.b.get(0), 0);
+        ball.putAll(Map.of("dismissalType", "RETIRED_HURT", "dismissedPlayerId", leaving));
+        return ball;
+    }
+
     private static Map<String, Object> alone(Game g, String batter) {
         Map<String, Object> ball = g.ball(batter, "", g.b.get(0), 1);
         ball.remove("nonStrikerId");

@@ -82,6 +82,14 @@ public class ScoringController {
         return scoring.setLastBatter(userId, matchId, request);
     }
 
+    /** Makes the match longer or shorter, until the second innings starts. */
+    @PutMapping("/overs")
+    public MatchView overs(@CurrentUser String userId, @PathVariable UUID matchId,
+                           @RequestHeader(SESSION) String session, @Valid @RequestBody ChangeOvers request) {
+        leases.renew(userId, matchId, session);
+        return scoring.changeOvers(userId, matchId, request);
+    }
+
     @PostMapping("/undo")
     public MatchView undo(@CurrentUser String userId, @PathVariable UUID matchId,
                           @RequestHeader(SESSION) String session, @Valid @RequestBody Undo request) {

@@ -199,6 +199,48 @@ public class ScoringService {
         return commit(play);
     }
 
+    /**
+     * Changes the overs of both innings, and the most one bowler may bowl. Only until the second innings
+     * starts, so that both sides get the same. An innings that had used up its overs goes on when there are
+     * more; one cut to what was already bowled ends.
+     */
+    public MatchView changeOvers(String ownerId, UUID matchId, ChangeOvers request) {
+        Play play = load(ownerId, matchId);
+        Match match = play.match;
+        int overs = request.overs();
+        Integer limit = request.maxOversPerBowler();
+        if (match.getOversPerInnings() == overs && Objects.equals(match.getMaxOversPerBowler(), limit)) {
+            return views.full(match);
+        }
+        checkVersion(play, request.expectedVersion());
+        requireNotCalledOff(play);
+        if (play.innings.size() > 1) {
+            throw new RuleViolationException("The overs can only be changed before the second innings starts");
+        }
+        PlayedInnings last = play.innings.isEmpty() ? null : play.innings.get(0);
+        if (last != null && last.engine.oversBegun() > overs) {
+            throw new RuleViolationException("More overs than that have already been bowled");
+        }
+        if (limit != null) {
+            if (limit * match.getPlayersPerTeam() < overs) {
+                throw new RuleViolationException("The bowlers cannot cover all the overs with that limit");
+            }
+            if (last != null && last.engine.bowling().values().stream().anyMatch(b -> b.oversBegun() > limit)) {
+                throw new RuleViolationException("A bowler has already bowled more overs than that");
+            }
+        }
+        match.setOversPerInnings(overs);
+        match.setMaxOversPerBowler(limit);
+        if (last == null) return save(play);
+        recompute(play);
+        // Whoever was chosen for the next ball is not needed when there is none, and a bowler may have no
+        // overs left under the new limit.
+        UUID bowler = last.entity.getCurrentBowlerId();
+        if (last.engine.isComplete()) takeOnFieldFromEngine(last);
+        else if (bowler != null && !mayBowl(last.engine, bowler)) last.entity.setCurrentBowlerId(null);
+        return commit(play);
+    }
+
     /** PAUSED, ONGOING, ABANDONED, NO_RESULT, or TIE to settle for a tie instead of a super over. */
     public MatchView changeStatus(String ownerId, UUID matchId, ChangeStatus request) {
         Play play = load(ownerId, matchId);
@@ -383,13 +425,18 @@ public class ScoringService {
             if (entity.getCurrentStrikerId() == null) entity.setCurrentStrikerId(id);
             else if (entity.getCurrentNonStrikerId() == null) entity.setCurrentNonStrikerId(id);
         }
-        if (entity.getCurrentBowlerId() == null && oldBowler != null) {
-            try {
-                innings.engine.checkBowler(oldBowler.toString());
-                entity.setCurrentBowlerId(oldBowler);
-            } catch (RuleViolationException notAllowed) {
-                // The scorer will be asked to choose again.
-            }
+        // Otherwise the scorer will be asked to choose again.
+        if (entity.getCurrentBowlerId() == null && oldBowler != null && mayBowl(innings.engine, oldBowler)) {
+            entity.setCurrentBowlerId(oldBowler);
+        }
+    }
+
+    private static boolean mayBowl(InningsEngine engine, UUID bowler) {
+        try {
+            engine.checkBowler(bowler.toString());
+            return true;
+        } catch (RuleViolationException notAllowed) {
+            return false;
         }
     }
 
