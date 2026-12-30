@@ -26,6 +26,8 @@ Applies to `cricket-scorer-backend` and `cricket-scorer-frontend`. Commands, set
 - `RETIRED_HURT` is not a wicket and that batter may return. `RETIRED_OUT` is a wicket.
 - Each delivery stores its own striker, non-striker and bowler; these are facts, so correcting earlier runs does not rewrite later balls.
 - `lastManStands` (off by default): the last batter carries on alone, always on strike, with a null non-striker. All out is then the whole side, which also drives "won by N wickets" and net run rate. Retired-hurt partners do not stop it and may still return. **The first innings settles it for the whole match** (owner's rule): it can be switched until the second innings starts, never after. On reopens a first innings that ended all out; off ends it while the last batter has not faced a ball. `Innings.lastManStands` is copied from the match.
+- "Change batters" (More menu) records `RETIRED_HURT` for each batter who goes off, then `on-field` for the new pair; there is no separate event. Screens say "retired not out", because the player need not be hurt. One undo takes back both.
+- The overs, and with them the limit per bowler, can be changed until the second innings starts (owner's rule), never below what was bowled. More overs reopen an innings that had used up its own.
 - Super over: one over, two wickets. The side that batted second goes first; repeat while tied.
 - Net run rate counts the full quota for a side bowled out, and ignores super overs and no-results.
 

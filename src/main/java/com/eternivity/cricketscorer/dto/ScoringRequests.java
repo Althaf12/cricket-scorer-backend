@@ -1,5 +1,7 @@
 package com.eternivity.cricketscorer.dto;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -31,6 +33,10 @@ public final class ScoringRequests {
 
     /** Whether the last batter carries on alone in every innings. Settled by the first. */
     public record LastBatter(@NotNull Long expectedVersion, @NotNull Boolean playsOn) {}
+
+    /** A new length for both innings. maxOversPerBowler is null when there is no limit. */
+    public record ChangeOvers(@NotNull Long expectedVersion, @NotNull @Min(1) @Max(50) Integer overs,
+                              @Min(1) @Max(50) Integer maxOversPerBowler) {}
 
     public record Versioned(@NotNull Long expectedVersion) {}
 

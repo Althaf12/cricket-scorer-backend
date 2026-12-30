@@ -38,6 +38,7 @@ public class InningsEngine {
     private int runs;
     private int wickets;
     private int legalBalls;
+    private int oversBegun;
     private String strikerId;
     private String nonStrikerId;
     private String bowlerId;
@@ -68,8 +69,9 @@ public class InningsEngine {
 
     /** Validates before changing anything, so a rejected ball leaves the innings untouched. */
     public Applied apply(Ball ball) {
-        require(!isComplete(), "This innings is already complete");
         boolean event = ball.dismissalType() != null && NOT_A_BALL.contains(ball.dismissalType());
+        // A batter may have gone off after the over that a shortened innings now ends with.
+        require(!isComplete() || (event && !isWonOrAllOut()), "This innings is already complete");
         boolean delivered = !event && !ball.is("PENALTY");
         boolean legal = delivered && !ball.is("WIDE") && !ball.is("NO_BALL");
         boolean freeHit = delivered && freeHitNext;
@@ -86,6 +88,7 @@ public class InningsEngine {
         boolean alone = nonStrikerId == null;
         if (!alone) enter(nonStrikerId);
 
+        if (!event) oversBegun = over + 1;
         runs += ball.totalRuns();
         striker.runs += ball.batterRuns();
         if (ball.boundary()) {
@@ -285,13 +288,18 @@ public class InningsEngine {
     }
 
     public boolean isComplete() {
-        return !applied.isEmpty() && ((target != null && runs >= target)
-                || wickets >= rules.maxWickets() || legalBalls >= rules.maxBalls());
+        return !applied.isEmpty() && (isWonOrAllOut() || legalBalls >= rules.maxBalls());
+    }
+
+    private boolean isWonOrAllOut() {
+        return (target != null && runs >= target) || wickets >= rules.maxWickets();
     }
 
     public int runs() { return runs; }
     public int wickets() { return wickets; }
     public int legalBalls() { return legalBalls; }
+    /** Including one with only a wide so far. The innings cannot be cut to fewer. */
+    public int oversBegun() { return oversBegun; }
     /** Null when a new batter must come to this end, or nobody is left to. */
     public String strikerId() { return strikerId; }
     public String nonStrikerId() { return nonStrikerId; }
